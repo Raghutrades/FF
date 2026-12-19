@@ -1,4 +1,4 @@
-name: File Finder - Professional APK
+name: File Finder - Professional APK (Kotlin fix)
 
 on:
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="FileFinder-Professional-v3.zip"
+          ZIP="FileFinder-Professional-v3-KOTLIN-FIX.zip"
           test -f "$ZIP" || { echo "::error::Missing $ZIP in repository root"; exit 1; }
           rm -rf .filefinder-build-source
           mkdir -p .filefinder-build-source
@@ -60,7 +60,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FileFinder-Professional-v3-debug-apk
+          name: FileFinder-Professional-v3-KOTLIN-FIX-debug-apk
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -70,6 +70,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: filefinder-v3-${{ github.run_number }}
-          name: File Finder Professional v3 - build ${{ github.run_number }}
+          name: File Finder Professional v3 Kotlin Fix - build ${{ github.run_number }}
           files: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           generate_release_notes: true
