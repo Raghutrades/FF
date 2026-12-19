@@ -1,0 +1,75 @@
+name: File Finder - Professional APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Extract and verify project
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="FileFinder-Professional-v3.zip"
+          test -f "$ZIP" || { echo "::error::Missing $ZIP in repository root"; exit 1; }
+          rm -rf .filefinder-build-source
+          mkdir -p .filefinder-build-source
+          unzip -oq "$ZIP" -d .filefinder-build-source
+          PROJECT_DIR="$(realpath .filefinder-build-source)"
+          test -f "$PROJECT_DIR/settings.gradle.kts"
+          test -f "$PROJECT_DIR/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          grep -q 'class MainActivity' "$PROJECT_DIR/app/src/main/java/com/zraghu/filefinder/MainActivity.kt"
+          grep -q 'ThumbnailUtils' "$PROJECT_DIR/app/src/main/java/com/zraghu/filefinder/MainActivity.kt"
+          grep -q 'Delete permanently' "$PROJECT_DIR/app/src/main/java/com/zraghu/filefinder/MainActivity.kt"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Enable AndroidX
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROPS="$PROJECT_DIR/gradle.properties"
+          touch "$PROPS"
+          grep -q '^android.useAndroidX=' "$PROPS" && sed -i 's/^android.useAndroidX=.*/android.useAndroidX=true/' "$PROPS" || echo 'android.useAndroidX=true' >> "$PROPS"
+          grep -q '^android.enableJetifier=' "$PROPS" && sed -i 's/^android.enableJetifier=.*/android.enableJetifier=true/' "$PROPS" || echo 'android.enableJetifier=true' >> "$PROPS"
+
+      - name: Build debug APK
+        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FileFinder-Professional-v3-debug-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: filefinder-v3-${{ github.run_number }}
+          name: File Finder Professional v3 - build ${{ github.run_number }}
+          files: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          generate_release_notes: true
